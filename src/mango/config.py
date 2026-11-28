@@ -152,3 +152,23 @@ def load_config(path: Path) -> Config:
 
 def interpolate(template: str, params: dict[str, str]) -> str:
     return template.format_map(params)
+
+
+def find_macro(config: Config, shortcut: str) -> Macro:
+    """Resolve 'cat>mac' (or the shell-safe 'cat:mac') to a Macro.
+
+    Raises ValueError with a user-facing message if it cannot be resolved.
+    """
+    shortcut = shortcut.strip()
+    sep = ">" if ">" in shortcut else ":"
+    parts = shortcut.split(sep, 1)
+    if len(parts) != 2:
+        raise ValueError(f"Invalid format: '{shortcut}'. Use cat>mac (e.g. g>su)")
+    cat_sc, macro_sc = parts[0].strip(), parts[1].strip()
+    cat = next((c for c in config.categories.values() if c.shortcut == cat_sc), None)
+    if cat is None:
+        raise ValueError(f"Unknown category shortcut: '{cat_sc}'")
+    macro = next((m for m in cat.macros.values() if m.shortcut == macro_sc), None)
+    if macro is None:
+        raise ValueError(f"Unknown macro shortcut: '{macro_sc}' in '{cat.name}'")
+    return macro

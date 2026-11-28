@@ -8,7 +8,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Label, ListItem, ListView, RichLog, Static
 
-from ..config import Category, Config, Macro, Param
+from ..config import Category, Config, Macro, Param, find_macro
 
 
 def _strip_to_plain(line: str) -> str:
@@ -239,22 +239,10 @@ class MainScreen(Screen):
         self._dispatch_shortcut(shortcut)
 
     def _dispatch_shortcut(self, shortcut: str) -> None:
-        parts = shortcut.split(">", 1)
-        if len(parts) != 2:
-            self._set_status(
-                f"[red]Invalid format: '{shortcut}'. Use cat>mac (e.g. g>su)[/]"
-            )
-            return
-        cat_sc, macro_sc = parts[0].strip(), parts[1].strip()
-        cat = next((c for c in self._categories if c.shortcut == cat_sc), None)
-        if cat is None:
-            self._set_status(f"[red]Unknown category shortcut: '{cat_sc}'[/]")
-            return
-        macro = next((m for m in cat.macros.values() if m.shortcut == macro_sc), None)
-        if macro is None:
-            self._set_status(
-                f"[red]Unknown macro shortcut: '{macro_sc}' in '{cat.name}'[/]"
-            )
+        try:
+            macro = find_macro(self._config, shortcut)
+        except ValueError as exc:
+            self._set_status(f"[red]{exc}[/]")
             return
         self._trigger_macro(macro)
 

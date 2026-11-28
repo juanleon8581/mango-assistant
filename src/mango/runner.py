@@ -56,3 +56,24 @@ def run_macro(
         if rc != 0:
             return False, rc, cmd
     return True, None, None
+
+
+def run_macro_direct(
+    macro: Macro,
+    params: dict[str, str],
+    cwd: str,
+) -> tuple[bool, int | None, str | None]:
+    """Run a macro attached to the real terminal (no TUI, no output capture).
+
+    Every step inherits stdin/stdout/stderr, so sudo and confirmation prompts
+    work and `interactive` is irrelevant. First non-zero exit code aborts.
+    """
+    _validate_steps(macro, params)
+    total = len(macro.steps)
+    for i, step in enumerate(macro.steps, 1):
+        cmd = interpolate(step.run, params)
+        print(f"[step {i}/{total}] $ {cmd}", flush=True)
+        rc = subprocess.run(cmd, shell=True, cwd=cwd).returncode
+        if rc != 0:
+            return False, rc, cmd
+    return True, None, None
