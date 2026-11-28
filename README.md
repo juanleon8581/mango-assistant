@@ -32,6 +32,20 @@ mango
 
 That's it. On first run mango creates its config at `~/.config/mango/` and opens the TUI.
 
+### Inline mode (no TUI)
+
+Pass a category and a macro shortcut to run it straight from your shell:
+
+```bash
+mango b uu              # run macro "uu" of category "b"
+mango g bc feature/x    # params follow the macro, in order
+mango g bc              # missing params are asked in the terminal
+mango --list            # list all categories and macros
+mango --help            # full usage
+```
+
+`'b>uu'` and `b:uu` are also accepted (quote `>`: in most shells it is a redirect). All steps inherit your terminal, so `sudo` and confirmation prompts just work (`interactive` is not needed). mango exits with the exit code of the failed step, so it chains with `&&`. Inline mode skips the update check. In-app help: `mango help cli`.
+
 ---
 
 ## How it works

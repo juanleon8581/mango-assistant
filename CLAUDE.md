@@ -34,12 +34,14 @@ XDG_CONFIG_HOME=.test-config mango
 src/mango/
 ├── config.py     # YAML parsing → Config/Category/Macro/Param dataclasses; interpolate()
 ├── runner.py     # run_macro() / run_step() — subprocess execution with streaming output
-├── main.py       # CLI entry point: resolves config path, calls MangoApp.run()
+├── main.py       # CLI entry point (argparse): no args → MangoApp.run(); `mango <cat> <mac> [params]` → inline run; --list, --version
 └── tui/
     └── app.py    # Textual UI: MangoApp → MainScreen + ParamDialog modal
 ```
 
 **Data flow:** `main.py` loads config → passes `Config` and `cwd` to `MangoApp` → `MainScreen` renders category/macro lists → on macro selection, `ParamDialog` collects params → `_run_worker` (thread worker) calls `runner.run_macro()` → output streams to `RichLog`.
+
+**Inline mode:** `mango <cat> <mac> [params...]` skips the TUI. `main._run_inline` → `_split_target()` → `config.find_macro()` (shared with the TUI; `'cat>mac'` and `cat:mac` are accepted aliases since `>` is a shell redirect) → missing params asked via `input()` → `runner.run_macro_direct()` runs every step attached to the real terminal. Exit code = failed step's code (2 for usage errors, 130 on Ctrl+C). Update check is skipped.
 
 **Key design constraints:**
 - `runner.py` runs each step via `shell=True` subprocess, merging stdout+stderr. Steps run sequentially; first non-zero exit code aborts the sequence.
