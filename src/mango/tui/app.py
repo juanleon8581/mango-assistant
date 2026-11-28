@@ -1,4 +1,5 @@
 import re
+import subprocess
 
 from textual import on, work
 from textual.app import App, ComposeResult
@@ -294,7 +295,9 @@ class MainScreen(Screen):
             self.app.call_from_thread(output_log.write, line)
 
         try:
-            success, exit_code, failed_step = run_macro(macro, params, self._cwd, on_output)
+            success, exit_code, failed_step = run_macro(
+                macro, params, self._cwd, on_output, self._run_interactive
+            )
         except ValueError as exc:
             self.app.call_from_thread(self._on_config_error, str(exc))
             return
@@ -305,6 +308,17 @@ class MainScreen(Screen):
             self.app.call_from_thread(
                 self._on_failure, failed_step or "", exit_code or 1, output_log
             )
+
+    def _run_interactive(self, command: str, cwd: str) -> int:
+        """Called from the worker thread. Suspends the TUI on the main thread,
+        runs the command attached to the real terminal, then restores the TUI."""
+
+        def _run() -> int:
+            with self.app.suspend():
+                rc = subprocess.run(command, shell=True, cwd=cwd).returncode
+            return rc
+
+        return self.app.call_from_thread(_run)
 
     def _on_success(self, macro: Macro, output_log: RichLog) -> None:
         output_log.write(f"\n[bold green]✓ '{macro.description}' completed[/]")

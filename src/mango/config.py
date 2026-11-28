@@ -13,10 +13,16 @@ class Param:
 
 
 @dataclass
+class Step:
+    run: str
+    interactive: bool = False
+
+
+@dataclass
 class Macro:
     shortcut: str
     description: str
-    steps: list[str]
+    steps: list[Step]
     params: list[Param] = field(default_factory=list)
 
 
@@ -65,6 +71,24 @@ def _parse_param(data: object, macro_name: str, idx: int) -> Param:
     return Param(name=str(name), prompt=str(prompt))
 
 
+def _parse_step(data: object, macro_name: str, idx: int) -> Step:
+    if isinstance(data, str):
+        return Step(run=data)
+    if not isinstance(data, dict):
+        raise ValueError(
+            f"Macro '{macro_name}': step[{idx}] must be a string or a mapping"
+        )
+    run = data.get("run")
+    if not run:
+        raise ValueError(f"Macro '{macro_name}': step[{idx}] missing 'run'")
+    interactive = data.get("interactive", False)
+    if not isinstance(interactive, bool):
+        raise ValueError(
+            f"Macro '{macro_name}': step[{idx}] 'interactive' must be true or false"
+        )
+    return Step(run=str(run), interactive=interactive)
+
+
 def _parse_macro(data: object, macro_key: str, cat_name: str) -> Macro:
     if not isinstance(data, dict):
         raise ValueError(f"Category '{cat_name}': macro '{macro_key}' must be a mapping")
@@ -81,7 +105,7 @@ def _parse_macro(data: object, macro_key: str, cat_name: str) -> Macro:
     return Macro(
         shortcut=str(shortcut),
         description=str(description),
-        steps=[str(s) for s in steps],
+        steps=[_parse_step(s, macro_key, i) for i, s in enumerate(steps)],
         params=params,
     )
 
