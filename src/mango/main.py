@@ -21,11 +21,26 @@ def _load() -> Config:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="mango",
-        description="Run macros from the TUI (no arguments) or inline (mango <cat>><mac>).",
-        epilog="In most shells '>' is a redirect: quote it ('b>uu') or use ':' (b:uu).",
+        usage="mango [-h] [-l] [-V] [CAT MACRO [PARAMS ...]]",
+        description="Run macros from the TUI (no arguments) or inline from the shell.",
+        epilog=(
+            "examples:\n"
+            "  mango                     open the TUI\n"
+            "  mango b uu                run macro 'uu' of category 'b'\n"
+            "  mango g bc feature/x      params follow the macro, in order\n"
+            "  mango g bc                missing params are asked in the terminal\n"
+            "  mango --list              list all categories and macros\n"
+            "\n"
+            "'b>uu' and b:uu (quoted, '>' is a shell redirect) are also accepted."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    parser.add_argument("shortcut", nargs="?", help="macro shortcut, e.g. 'g>bc' or g:bc")
-    parser.add_argument("params", nargs="*", help="values for the macro's params, in order")
+    parser.add_argument(
+        "target",
+        nargs="*",
+        metavar="CAT MACRO [PARAMS ...]",
+        help="category shortcut, macro shortcut, then the macro's params",
+    )
     parser.add_argument("-l", "--list", action="store_true", help="list macros and exit")
     parser.add_argument("-V", "--version", action="version", version=f"mango {version('mango-tui')}")
     return parser
@@ -33,10 +48,22 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def _print_list(config: Config) -> None:
     for cat in config.categories.values():
-        print(f"{cat.shortcut}  {cat.name}")
+        print(f"[{cat.shortcut}] {cat.name}")
         for macro in cat.macros.values():
             hint = "".join(f" <{p.name}>" for p in macro.params)
-            print(f"  {cat.shortcut}>{macro.shortcut}{hint}  {macro.description}")
+            print(f"  mango {cat.shortcut} {macro.shortcut}{hint}  —  {macro.description}")
+
+
+def _split_target(target: list[str]) -> tuple[str, list[str]]:
+    """Return (shortcut 'cat>mac', params) from `CAT MACRO ...` or `cat>mac ...`."""
+    if ">" in target[0] or ":" in target[0]:
+        return target[0], target[1:]
+    if len(target) < 2:
+        raise ValueError(
+            f"Missing macro shortcut after '{target[0]}'. Use: mango {target[0]} <macro> "
+            "(see mango --list)"
+        )
+    return f"{target[0]}>{target[1]}", target[2:]
 
 
 def _collect_params(macro: Macro, given: list[str]) -> dict[str, str]:
@@ -50,10 +77,11 @@ def _collect_params(macro: Macro, given: list[str]) -> dict[str, str]:
     return values
 
 
-def _run_inline(config: Config, shortcut: str, given: list[str]) -> int:
+def _run_inline(config: Config, target: list[str]) -> int:
     from .runner import run_macro_direct
 
     try:
+        shortcut, given = _split_target(target)
         macro = find_macro(config, shortcut)
         params = _collect_params(macro, given)
         success, exit_code, failed_step = run_macro_direct(
@@ -74,7 +102,7 @@ def _run_inline(config: Config, shortcut: str, given: list[str]) -> int:
 def main() -> None:
     args = _build_parser().parse_args()
 
-    if args.shortcut is None and not args.list:
+    if not args.target and not args.list:
         from .tui.app import MangoApp
         from .updater import check_for_update
 
@@ -87,4 +115,4 @@ def main() -> None:
     if args.list:
         _print_list(config)
         return
-    sys.exit(_run_inline(config, args.shortcut, args.params))
+    sys.exit(_run_inline(config, args.target))
