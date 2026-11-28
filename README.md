@@ -161,6 +161,19 @@ categories:
           - echo "Deployed to {env}"
 ```
 
+### Interactive steps (sudo, confirmations, editors)
+
+By default each step runs with its output captured, so it cannot read from your keyboard. For commands that ask for a password or a confirmation, mark the step `interactive: true`. mango suspends the TUI, gives the command the real terminal, and restores the TUI when it exits:
+
+```yaml
+        steps:
+          - run: sudo apt update
+            interactive: true
+          - echo "done"
+```
+
+A step is either a plain string or a mapping with `run` and optional `interactive`. The output of interactive steps is not shown in the output panel.
+
 ---
 
 ## Config files
@@ -203,5 +216,6 @@ categories:
         steps:               # run sequentially; first non-zero exit aborts
           - git checkout {branch}
           - git fetch
-          - git pull
+          - run: sudo systemctl restart app   # mapping form
+            interactive: true                 # optional; gives the step the real terminal
 ```

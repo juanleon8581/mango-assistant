@@ -43,6 +43,7 @@ src/mango/
 
 **Key design constraints:**
 - `runner.py` runs each step via `shell=True` subprocess, merging stdout+stderr. Steps run sequentially; first non-zero exit code aborts the sequence.
+- Steps with `interactive: true` are delegated to `run_interactive` (TUI: `MainScreen._run_interactive`), which calls `App.suspend()` on the main thread via `call_from_thread` and runs the command attached to the real terminal (sudo, confirmations, editors). Their output is not shown in `#output-log`.
 - Step templates use Python `str.format_map` for `{param}` interpolation — validated before execution.
 - Shortcut format is `cat_shortcut>macro_shortcut` (e.g. `g>su`). Shortcuts must be unique within their scope (validated at parse time).
 - The TUI output panel (`#output-log`) is hidden until a macro runs and revealed dynamically.
@@ -63,6 +64,8 @@ categories:
         steps:
           - git checkout {branch}
           - git fetch
+          - run: sudo systemctl restart app   # mapping form
+            interactive: true                 # optional, default false
 ```
 
 ## No test suite

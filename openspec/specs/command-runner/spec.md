@@ -43,8 +43,19 @@ El sistema SHALL reemplazar todos los placeholders `{param_name}` en cada step c
 - **THEN** el sistema reporta un error de configuración antes de ejecutar cualquier paso
 
 ### Requirement: Non-interactive subprocess execution
-Los pasos SHALL ejecutarse como subprocesos no interactivos. El sistema no SHALL intentar conectar el stdin del usuario al proceso hijo (mango no es un multiplexor de terminal).
+Por defecto los pasos SHALL ejecutarse como subprocesos no interactivos, con stdin desconectado y output capturado.
 
 #### Scenario: Command requires no stdin
 - **WHEN** se ejecuta `git fetch` como paso
 - **THEN** el proceso corre sin stdin conectado y el output se captura y muestra en el panel
+
+### Requirement: Interactive steps
+Un paso con `interactive: true` SHALL ejecutarse con el terminal real (stdin/stdout/stderr heredados). El sistema SHALL suspender la TUI mientras el paso corre y restaurarla al terminar. Un exit code distinto de 0 SHALL abortar la macro igual que en un paso normal. El output de estos pasos no se muestra en el panel de output.
+
+#### Scenario: Step asks for sudo password
+- **WHEN** un paso `interactive: true` ejecuta `sudo echo "hola mundo"`
+- **THEN** la TUI se suspende, el usuario puede escribir su contraseña en el terminal, y al terminar la TUI se restaura y la macro continúa
+
+#### Scenario: Interactive step fails
+- **WHEN** un paso interactivo retorna exit code != 0
+- **THEN** el sistema no ejecuta los pasos restantes y reporta el fallo
