@@ -33,7 +33,15 @@ El archivo de config SHALL definir categorías como claves bajo `categories`. Ca
 - **THEN** las categorías se muestran ordenadas por longitud de shortcut (ascendente), luego alfabéticamente por nombre — no en orden de aparición en el YAML
 
 ### Requirement: Config schema — macros
-Cada macro SHALL tener: `shortcut` (string único dentro de su categoría), `description` (string), `steps` (lista de strings con comandos shell). Opcionalmente puede tener `params` (lista de objetos con `name` y `prompt`).
+Cada macro SHALL tener: `shortcut` (string único dentro de su categoría), `description` (string), `steps` (lista de pasos; cada paso es un string con un comando shell, o un objeto con `run` y `interactive` opcional, `false` por defecto). Opcionalmente puede tener `params` (lista de objetos con `name` y `prompt`).
+
+#### Scenario: Step as mapping
+- **WHEN** un paso se define como `{run: "sudo apt update", interactive: true}`
+- **THEN** el sistema lo carga con `run` como comando e `interactive=true`
+
+#### Scenario: Invalid step
+- **WHEN** un paso es un objeto sin `run`, o su `interactive` no es booleano
+- **THEN** el sistema reporta un error de configuración indicando macro e índice del paso
 
 #### Scenario: Macro with no params
 - **WHEN** una macro no define `params`

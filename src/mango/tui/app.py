@@ -1,4 +1,5 @@
 import re
+import subprocess
 
 from textual import on, work
 from textual.app import App, ComposeResult
@@ -7,7 +8,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen, Screen
 from textual.widgets import Input, Label, ListItem, ListView, RichLog, Static
 
-from ..config import Category, Config, Macro, Param
+from ..config import Category, Config, Macro, Param, find_macro
 
 
 def _strip_to_plain(line: str) -> str:
@@ -238,22 +239,10 @@ class MainScreen(Screen):
         self._dispatch_shortcut(shortcut)
 
     def _dispatch_shortcut(self, shortcut: str) -> None:
-        parts = shortcut.split(">", 1)
-        if len(parts) != 2:
-            self._set_status(
-                f"[red]Invalid format: '{shortcut}'. Use cat>mac (e.g. g>su)[/]"
-            )
-            return
-        cat_sc, macro_sc = parts[0].strip(), parts[1].strip()
-        cat = next((c for c in self._categories if c.shortcut == cat_sc), None)
-        if cat is None:
-            self._set_status(f"[red]Unknown category shortcut: '{cat_sc}'[/]")
-            return
-        macro = next((m for m in cat.macros.values() if m.shortcut == macro_sc), None)
-        if macro is None:
-            self._set_status(
-                f"[red]Unknown macro shortcut: '{macro_sc}' in '{cat.name}'[/]"
-            )
+        try:
+            macro = find_macro(self._config, shortcut)
+        except ValueError as exc:
+            self._set_status(f"[red]{exc}[/]")
             return
         self._trigger_macro(macro)
 
@@ -294,7 +283,9 @@ class MainScreen(Screen):
             self.app.call_from_thread(output_log.write, line)
 
         try:
-            success, exit_code, failed_step = run_macro(macro, params, self._cwd, on_output)
+            success, exit_code, failed_step = run_macro(
+                macro, params, self._cwd, on_output, self._run_interactive
+            )
         except ValueError as exc:
             self.app.call_from_thread(self._on_config_error, str(exc))
             return
@@ -305,6 +296,17 @@ class MainScreen(Screen):
             self.app.call_from_thread(
                 self._on_failure, failed_step or "", exit_code or 1, output_log
             )
+
+    def _run_interactive(self, command: str, cwd: str) -> int:
+        """Called from the worker thread. Suspends the TUI on the main thread,
+        runs the command attached to the real terminal, then restores the TUI."""
+
+        def _run() -> int:
+            with self.app.suspend():
+                rc = subprocess.run(command, shell=True, cwd=cwd).returncode
+            return rc
+
+        return self.app.call_from_thread(_run)
 
     def _on_success(self, macro: Macro, output_log: RichLog) -> None:
         output_log.write(f"\n[bold green]✓ '{macro.description}' completed[/]")

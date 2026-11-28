@@ -212,7 +212,12 @@ categories:
         shortcut: "sc"
         description: "help | shortcut bar usage"
         steps:
-          - "printf 'Shortcut bar (bottom input field):\n  Format: <category>><macro>   e.g.  g>gs\n  Type the shortcut and press Enter to run the macro directly.\n\n  Examples:\n    g>gs   git status\n    g>gl   git log\n    g>bc   create and push branch\n'"
+          - "printf 'Shortcut bar (bottom input field):\n  Format: <category>><macro>   e.g.  g>gs\n  Type the shortcut and press Enter to run the macro directly.\n\n  Examples:\n    g>gs   git status\n    g>gl   git log\n    g>bc   create and push branch\n\n  Outside the TUI, see: mango help cli\n'"
+      inline-cli:
+        shortcut: "cli"
+        description: "help | run macros from the shell"
+        steps:
+          - "printf 'Run macros without the TUI:\n  mango <cat> <macro> [params...]\n\n  Examples:\n    mango b uu               run brew > uu\n    mango g bc feature/x     params follow the macro, in order\n    mango g bc               missing params are asked in the terminal\n    mango --list             list all categories and macros\n    mango --help             full usage\n\n  Also accepted: mango b:uu (a bare > is a shell redirect, so quote it).\n  Steps use your terminal, so sudo prompts work. Exit code = failed step.\n'"
       copy-output:
         shortcut: "cp"
         description: "help | copy output to clipboard"
